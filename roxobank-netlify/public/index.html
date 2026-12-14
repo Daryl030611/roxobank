@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>RoxoBank</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--p:#820ad1;--p2:#a64df0;--bg:#f4f1f8;--card:#fff;--tx:#1d1530;--mu:#6e6580;--bd:#e5dff0;--ok:#118a4a;--er:#d1274a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+#app{max-width:560px;margin:0 auto;padding-bottom:84px}#app.adm{max-width:980px;padding-bottom:24px}
+.top{background:linear-gradient(135deg,var(--p),var(--p2));color:#fff;padding:calc(20px + env(safe-area-inset-top,0px)) 18px 26px;border-radius:0 0 24px 24px}
+.top h2{margin:0;font-size:18px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pad{padding:16px}.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:12px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.big{font-size:28px;font-weight:700}.mu{color:var(--mu);font-size:13px}.ok{color:var(--ok)}.er{color:var(--er)}
+.btn{background:var(--p);color:#fff;border:0;border-radius:12px;padding:11px 16px;font-weight:600;font-size:14px;cursor:pointer}
+.btn.s{padding:7px 10px;font-size:12px;border-radius:9px}.btn.g{background:transparent;color:var(--p);border:1px solid var(--p)}
+.btn.d{background:var(--er)}.btn.w{width:100%}.top .btn.g{color:#fff;border-color:#fff8}
+input,select,textarea{font-family:inherit;width:100%;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#faf8fd;color:var(--tx);font-size:15px;margin:4px 0 12px}
+label{font-size:13px;color:var(--mu);font-weight:600}
+.tx{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--bd)}.tx:last-child{border:0}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--p2)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{display:flex;max-width:560px;margin:0 auto}nav button{flex:1;background:none;border:0;padding:12px 4px;color:var(--mu);font-size:12px;font-weight:600;cursor:pointer}
+nav button.on{color:var(--p)}nav b{display:block;font-size:20px}
+.auth{max-width:400px;margin:0 auto;padding:40px 20px}.logo{text-align:center;color:var(--p);font-size:30px;font-weight:800}
+.tag{display:inline-block;font-size:11px;padding:3px 8px;border-radius:20px;font-weight:700}.tag.a{background:#d8f5e5;color:#0b6a38}.tag.b{background:#fde0e6;color:#a3153a}
+#modal{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:20}#modal.on{display:flex}
+#modal>div{background:var(--card);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px;max-height:88vh;overflow:auto}
+@media(min-width:600px){#modal{align-items:center}#modal>div{border-radius:20px}}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;display:none;max-width:92%}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-size:12px}
+.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.code{font-size:34px;font-weight:800;letter-spacing:.2em;text-align:center;color:var(--p);background:#f3e8fc;border-radius:12px;padding:12px;margin:12px 0}
+a.l{color:var(--p);cursor:pointer;font-weight:600}.hint{font-size:12px;color:var(--mu);text-align:center;margin-top:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="modal"></div><div id="toast"></div>
+<script>
+let tok=sessionStorage.getItem('t'),D=null,L=[],view='home',authv='login',q='';
+const $=s=>document.querySelector(s),H={},A={};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const toC=v=>Math.round(parseFloat(String(v).replace(/\./g,'').replace(',','.'))*100)||0;
+const dt=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3200)}
+const modal=h=>{$('#modal').innerHTML='<div>'+h+'</div>';$('#modal').classList.add('on')},close=()=>$('#modal').classList.remove('on');
+async function api(p,m='GET',b){const r=await fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:b?JSON.stringify(b):undefined});
+ const j=await r.json().catch(()=>({}));if(!r.ok){if(r.status===401&&tok)logout();if(r.status===423&&tok){await load().catch(()=>{});render()}throw new Error(j.error||'Erro de conexão')}return j}
+const safe=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message)}};
+document.addEventListener('submit',e=>{e.preventDefault();const h=H[e.target.dataset.f];if(h)safe(h)(new FormData(e.target),e.target.dataset)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&A[t.dataset.a])safe(A[t.dataset.a])(t.dataset)});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
+function logout(){tok=null;D=null;sessionStorage.removeItem('t');render()}
+async function load(){if(!tok)return;D=await api('/me');if(D.user.role==='admin'&&!D.locked){L=await api('/admin/users?q='+encodeURIComponent(q));AD=await api('/admin/docs')}}
+async function refresh(){await load();render()}
+function login(r){tok=r.token;sessionStorage.setItem('t',tok);view='home'}
+const didIn='inputmode="numeric" pattern="\\d{17,20}" placeholder="Ex.: 123456789012345678"';
+
+/* ---------- Auth ---------- */
+const authHtml=()=>{const l=authv==='login';return`<div class="auth"><div class="logo">RoxoBank</div><p class="mu" style="text-align:center;margin:4px 0 22px">${l?'Entre na sua conta':'Abra sua conta grátis'}</p>
+<form class="card" data-f="${l?'login':'reg'}">${l?'':'<label>Nome</label><input name="name" required maxlength="40" autocomplete="nickname">'}
+<label>ID do Discord</label><input name="did" ${l?'':didIn} required ${l?'placeholder="Seu ID (ADM: admin)"':''} autocomplete="off">
+${l?'<label>Código de acesso</label><input name="code" type="password" required autocomplete="current-password">':''}
+<button class="btn w">${l?'Entrar':'Criar conta'}</button></form>
+<p class="mu" style="text-align:center">${l?'Ainda não tem conta?':'Já tem conta?'} <a class="l" data-a="av" data-v="${l?'reg':'login'}">${l?'Cadastre-se':'Entrar'}</a></p>
+<p class="hint">${l?'':'Seu ID do Discord é o seu identificador único. Para copiá-lo, ative o Modo Desenvolvedor no Discord.'}</p></div>`};
+A.av=d=>{authv=d.v;render()};A.out=logout;A.x=close;
+H.login=async f=>{login(await api('/login','POST',{discordId:f.get('did'),code:f.get('code')}));await refresh()};
+H.reg=async f=>{const r=await api('/register','POST',{name:f.get('name'),discordId:f.get('did')});login(r);await load();render();
+ modal(`<h3 style="margin-top:0">Conta criada! 🎉</h3><p>Este é o seu <b>código de acesso</b>. Anote-o: ele não será mostrado de novo.</p><div class="code">${r.code}</div><p class="mu">Para entrar depois, use seu ID do Discord + este código. Em seguida você criará a senha numérica do banco.${r.webhook?'':' (Aviso: a notificação ao Discord falhou.)'}</p><button class="btn w" data-a="x">Entendi</button>`)};
+
+/* ---------- Cliente ---------- */
+const txRow=t=>`<div class="tx"><div><b>${esc(t.descr)}</b><div class="mu">${dt(t.date)}${t.card?' · cartão':''}</div></div><b class="${t.amt>=0?'ok':'er'}">${t.amt>=0?'+':''}${R(t.amt)}</b></div>`;
+function clientHtml(){const u=D.user,T=D.tx;let b='';
+ if(view==='home')b=banners()+`<div class="card"><h3>Saldo em conta</h3><div class="big">${R(u.balance)}</div></div><div class="gr">
+ <div class="card"><h3>Guardado</h3><div class="big" style="font-size:20px">${R(u.saved)}</div><button class="btn s g" data-a="sav" style="margin-top:8px">Guardar / Resgatar</button></div>
+ <div class="card"><h3>Cartão de crédito</h3><div class="big" style="font-size:20px">${R(u.limit-u.used)}</div><div class="mu">disponível de ${R(u.limit)}</div><div class="bar"><i style="width:${Math.min(100,u.used/u.limit*100)}%"></i></div><div class="mu">Fatura: ${R(u.used)}</div>${u.used?'<button class="btn s g" data-a="fat">Pagar fatura</button>':''}</div></div>
+ <div class="card"><h3>Últimas transações</h3>${T.slice(0,5).map(txRow).join('')||'<p class="mu">Nenhuma transação ainda.</p>'}</div>`;
+ if(view==='pix')b=`<div class="card"><h3>Enviar PIX</h3><form data-f="pix"><label>ID do Discord do destinatário</label><input name="to" ${didIn} required><label>Valor (R$)</label><input name="v" inputmode="decimal" placeholder="0,00" required><button class="btn w">Continuar</button></form></div>
+ <div class="card"><h3>Receber PIX</h3><p class="mu">Sua chave PIX é o seu ID do Discord. Passe-o ao pagador:</p><p><b style="font-size:18px">${esc(u.discordId)}</b></p></div>`;
+ if(view==='ext')b=`<div class="card"><h3>Extrato detalhado</h3>${T.map(txRow).join('')||'<p class="mu">Sem movimentações.</p>'}</div>`;
+ if(view==='bills')b=`<div class="card"><h3>Contas a pagar</h3>${D.bills.map(x=>`<div class="tx"><div><b>${esc(x.descr)}</b><div class="mu">${x.paid?'Pago':'Vence '+new Date(x.due).toLocaleDateString('pt-BR')}</div></div><div style="text-align:right"><b>${R(x.amt)}</b><br>${x.paid?'<span class="tag a">Pago</span>':`<button class="btn s" data-a="bill" data-id="${x.id}" data-amt="${x.amt}" data-d="${esc(x.descr)}">Pagar</button>`}</div></div>`).join('')||'<p class="mu">Nenhuma conta.</p>'}</div><button class="btn g w" data-a="nb">+ Gerar nova conta fictícia</button>`;
+ if(view==='docs')b=docsHtml();return`<div class="top"><div class="row"><div><small>Olá,</small><h2>${esc(u.name)}</h2></div><button class="btn s g" data-a="out">Sair</button></div></div><div class="pad">${b}</div>
+ <nav><div>${[['home','🏠','Início'],['pix','⚡','PIX'],['bills','🧾','Contas'],['docs','🪪','Docs'],['ext','📄','Extrato']].map(n=>`<button class="${view===n[0]?'on':''}" data-a="tab" data-v="${n[0]}"><b>${n[1]}</b>${n[2]}</button>`).join('')}</div></nav>`}
+A.tab=d=>{view=d.v;render()};
+H.pix=async f=>{const to=f.get('to').trim(),v=toC(f.get('v'));if(v<=0)throw Error('Informe um valor válido');const r=await api('/lookup/'+encodeURIComponent(to));
+ modal(`<h3 style="margin-top:0">Confirmar PIX</h3><p>Para <b>${esc(r.name)}</b><br><span class="mu">ID ${esc(r.discordId)}</span></p><div class="big">${R(v)}</div><br><button class="btn w" data-a="pixok" data-to="${esc(r.discordId)}" data-v="${v}">Confirmar envio</button><br><br><button class="btn g w" data-a="x">Cancelar</button>`)};
+A.pixok=async d=>{await api('/pix','POST',{to:d.to,amount:+d.v});close();view='ext';await refresh();toast('PIX enviado!')};
+A.sav=()=>modal(`<h3 style="margin-top:0">Dinheiro guardado</h3><form data-f="sav"><label>Operação</label><select name="d"><option value="g">Guardar (saldo → guardado)</option><option value="r">Resgatar (guardado → saldo)</option></select><label>Valor (R$)</label><input name="v" inputmode="decimal" required><button class="btn w">Confirmar</button></form>`);
+H.sav=async f=>{await api('/save','POST',{dir:f.get('d'),amount:toC(f.get('v'))});close();await refresh()};
+A.fat=async()=>{await api('/card/invoice','POST');await refresh();toast('Fatura paga')};
+A.nb=async()=>{await api('/bills/new','POST');await refresh()};
+A.bill=d=>modal(`<h3 style="margin-top:0">${d.d}</h3><div class="big">${R(+d.amt)}</div><br><button class="btn w" data-a="pay" data-id="${d.id}" data-m="balance">Pagar com saldo</button><br><br><button class="btn g w" data-a="pay" data-id="${d.id}" data-m="card">Pagar no cartão de crédito</button>`);
+A.pay=async d=>{await api(`/bills/${d.id}/pay`,'POST',{method:d.m});close();await refresh();toast('Conta paga!')};
+
+/* ---------- Admin ---------- */
+function admHtml(){const tot=L.reduce((s,u)=>s+u.balance,0);
+ return`<div class="top"><div class="row"><div><small>Painel administrativo</small><h2>${esc(D.user.name)}</h2></div><button class="btn s g" data-a="out">Sair</button></div></div><div class="pad">
+ <div class="gr" style="margin-bottom:12px"><div class="card" style="margin:0"><h3>Jogadores</h3><div class="big">${L.length}</div></div><div class="card" style="margin:0"><h3>Suspensas</h3><div class="big">${L.filter(u=>u.blocked).length}</div></div><div class="card" style="margin:0"><h3>Saldo total</h3><div class="big" style="font-size:22px">${R(tot)}</div></div></div>
+ ${admDocs()}<div class="card"><div class="row" style="margin-bottom:10px"><form data-f="srch" style="flex:1;display:flex;gap:8px"><input name="q" value="${esc(q)}" placeholder="Buscar por ID do Discord ou nome" style="margin:0"><button class="btn s">Buscar</button></form><button class="btn s g" data-a="top">🏆 Top Money</button><button class="btn s" data-a="nu">+ Nova conta</button></div>
+ <div class="tw"><table><tr><th>Nome</th><th>ID do Discord</th><th>Saldo</th><th>Status</th><th>Ações</th></tr>${L.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.discordId)}</td><td>${R(u.balance)}</td><td><span class="tag ${u.blocked?'b':'a'}">${u.blocked?'Suspensa':'Ativa'}</span>${u.dirty?' <span class="tag b">Nome sujo</span>':''}</td>
+ <td><button class="btn s g" data-a="vu" data-id="${u.discordId}">Ver</button> <button class="btn s g" data-a="mn" data-id="${u.discordId}">± Saldo</button> <button class="btn s g" data-a="fn" data-id="${u.discordId}">Multa</button> <button class="btn s ${u.blocked?'':'d'}" data-a="bk" data-id="${u.discordId}" data-b="${u.blocked?0:1}">${u.blocked?'Reativar':'Suspender'}</button></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Nenhum jogador encontrado.</td></tr>'}</table></div></div></div>`}
+H.srch=async f=>{q=f.get('q').trim();await refresh()};
+A.nu=()=>modal(`<h3 style="margin-top:0">Abrir nova conta</h3><form data-f="nu"><label>Nome</label><input name="name" required maxlength="40"><label>ID do Discord</label><input name="did" ${didIn} required><label>Saldo inicial (R$)</label><input name="b" inputmode="decimal" value="0,00"><button class="btn w">Criar conta</button></form>`);
+H.nu=async f=>{const r=await api('/admin/users','POST',{name:f.get('name'),discordId:f.get('did'),balance:toC(f.get('b'))||undefined});await refresh();
+ modal(`<h3 style="margin-top:0">Conta criada</h3><p>Entregue este código de acesso ao jogador (não será exibido de novo):</p><div class="code">${r.code}</div><p class="mu">${r.webhook?'Notificação enviada ao Discord.':'Aviso: a notificação ao Discord falhou.'}</p><button class="btn w" data-a="x">Fechar</button>`)};
+A.vu=async d=>{const r=await api('/admin/users/'+d.id),u=r.user;modal(`<h3 style="margin-top:0">${esc(u.name)}</h3><p class="mu">ID do Discord: ${esc(u.discordId)}<br>Criada em ${dt(u.created)}</p><div class="gr"><div><span class="mu">Saldo</span><br><b>${R(u.balance)}</b></div><div><span class="mu">Guardado</span><br><b>${R(u.saved)}</b></div><div><span class="mu">Fatura</span><br><b>${R(u.used)}</b></div></div><h3 style="margin-top:16px">Últimas transações</h3>${r.tx.map(txRow).join('')||'<p class="mu">Sem transações.</p>'}<br><button class="btn g w" data-a="rpin" data-id="${esc(u.discordId)}">Resetar senha do banco / desbloquear</button><br><br><button class="btn g w" data-a="x">Fechar</button>`)};
+A.mn=d=>modal(`<h3 style="margin-top:0">Gestão de saldo</h3><p class="mu">ID ${esc(d.id)}</p><form data-f="mn" data-id="${esc(d.id)}"><label>Operação</label><select name="o"><option value="add">Adicionar dinheiro</option><option value="rem">Remover dinheiro</option></select><label>Valor (R$)</label><input name="v" inputmode="decimal" required><button class="btn w">Aplicar</button></form>`);
+H.mn=async(f,d)=>{await api(`/admin/users/${d.id}/balance`,'POST',{op:f.get('o'),amount:toC(f.get('v'))});close();await refresh();toast('Saldo atualizado')};
+A.fn=d=>modal(`<h3 style="margin-top:0">Aplicar multa</h3><p class="mu">ID ${esc(d.id)}</p><form data-f="fn" data-id="${esc(d.id)}"><label>Motivo</label><input name="m" required maxlength="80"><label>Valor (R$)</label><input name="v" inputmode="decimal" required><label>Forma</label><select name="k"><option value="debit">Debitar do saldo agora</option><option value="bill">Gerar cobrança (conta a pagar)</option></select><button class="btn d w">Aplicar multa</button></form>`);
+H.fn=async(f,d)=>{await api(`/admin/users/${d.id}/fine`,'POST',{reason:f.get('m'),amount:toC(f.get('v')),mode:f.get('k')});close();await refresh();toast('Multa aplicada')};
+A.bk=async d=>{await api(`/admin/users/${d.id}/block`,'POST',{blocked:d.b==='1'});await refresh();toast(d.b==='1'?'Conta suspensa':'Conta reativada')};
+
+let AD=[],lastAct=Date.now();
+['click','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()}));
+setInterval(()=>{if(tok&&D&&!D.locked&&D.user.role==='client'&&Date.now()-lastAct>9e5){D={locked:true,hasPin:true,user:D.user};close();render()}},15e3); // 15 min sem uso
+const LB={porte:'Porte de Arma',cnh:'CNH'},ST={review:'Em análise',awaiting:'Aguardando respostas',approved:'Aprovado',rejected:'Reprovado',expired:'Vencido',replaced:'Substituído',cancelled:'Cancelado'};
+const left=ms=>Math.floor(ms/36e5)+'h'+String(Math.floor(ms%36e5/6e4)).padStart(2,'0')+'min';
+function gateHtml(){const u=D.user;
+ if(D.blockedUntil>Date.now())return`<div class="auth"><div class="logo">🔒</div><div class="card" style="margin-top:20px"><h3>Conta bancária bloqueada</h3><p>Senha incorreta 3 vezes. Tente novamente às <b>${new Date(D.blockedUntil).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</b>.</p><button class="btn w" data-a="re">Verificar novamente</button><br><br><button class="btn g w" data-a="out">Sair</button></div></div>`;
+ const s=!D.hasPin;return`<div class="auth"><div class="logo">RoxoBank</div><p class="mu" style="text-align:center">Olá, ${esc(u.name)}</p><form class="card" data-f="${s?'pinset':'pinv'}"><h3>${s?'Crie a senha do banco':'Digite a senha do banco'}</h3><p class="mu">${s?'Escolha uma senha numérica de 4 a 6 dígitos.':'A senha é pedida após o login e após 15 minutos sem uso.'}</p><input name="pin" type="password" inputmode="numeric" pattern="\\d{4,6}" minlength="4" maxlength="6" required autocomplete="off" style="text-align:center;font-size:24px;letter-spacing:.4em"><button class="btn w">${s?'Salvar senha':'Desbloquear'}</button></form><button class="btn g w" data-a="out">Sair</button></div>`}
+A.re=()=>refresh();
+H.pinset=async f=>{await api('/pin/set','POST',{pin:f.get('pin')});await refresh();toast('Senha criada!')};
+H.pinv=async f=>{await api('/pin/verify','POST',{pin:f.get('pin')});await refresh()};
+function dinfo(t){const n=Date.now(),a=(D.docs||[]).filter(x=>x.type===t);return{act:a.find(x=>x.status==='approved'&&x.expires>n),exp:a.find(x=>x.status==='expired'||(x.status==='approved'&&x.expires<=n)),pen:a.find(x=>x.status==='awaiting'||x.status==='review'),rej:a[0]&&a[0].status==='rejected'}}
+function banners(){const n=Date.now();let h='';
+ if(D.dirty&&D.dirty.c)h+=`<div class="card" style="border-color:var(--er);background:#fde0e6"><b class="er">🚨 Nome sujo</b><p class="mu" style="margin:6px 0 0">${D.dirty.c} conta(s) em atraso (${R(D.dirty.s)}, juros de 1% ao dia). PIX e cartão ficam bloqueados até você quitar.</p></div>`;
+ for(const t in LB){const i=dinfo(t);
+  if(i.act)h+=`<div class="card" style="background:#fff6d6;border-color:#f1c40f"><b>⏰ Renove seu ${LB[t]}</b><p class="mu" style="margin:6px 0">Vence em ${left(i.act.expires-n)}.${i.pen?' Renovação já em andamento.':''}</p>${i.pen?'':`<button class="btn s" data-a="dreq" data-t="${t}">Renovar agora</button>`}</div>`;
+  else if(i.exp&&!i.pen)h+=`<div class="card" style="background:#fde0e6;border-color:var(--er)"><b class="er">⛔ ${LB[t]} vencido</b><p class="mu" style="margin:6px 0">Solicite um novo.</p><button class="btn s" data-a="dreq" data-t="${t}">Solicitar</button></div>`}
+ return h}
+function docsHtml(){return Object.keys(LB).map(t=>{const i=dinfo(t);let s,b='';
+ if(i.pen)s='🕵️ Em análise pelo Admin Master.';
+ else{let l='Solicitar';if(i.act){s=`✅ Válido por mais ${left(i.act.expires-Date.now())}`;l='Renovar'}else if(i.exp){s='⛔ Vencido';l='Solicitar renovação'}else s=i.rej?'❌ Última solicitação reprovada.':'Você ainda não possui.';
+  b=`<button class="btn w" data-a="dreq" data-t="${t}" style="margin-top:10px">${l}</button>`}
+ return`<div class="card"><h3>${LB[t]}</h3><div>${s}</div>${b}</div>`}).join('')+'<p class="mu">Os documentos valem 72 horas. Ao solicitar, você responde um questionário e o Admin Master analisa.</p>'}
+let QS=null;
+A.dreq=async d=>{QS=QS||await api('/docs/questions');modal(`<h3 style="margin-top:0">Questionário: ${LB[d.t]}</h3><form data-f="dsub" data-t="${d.t}">${QS[d.t].map((x,i)=>`<label>${esc(x)}</label><textarea name="q${i}" rows="2" maxlength="300" required></textarea>`).join('')}<button class="btn w">Enviar solicitação</button></form>`)};
+H.dsub=async(f,d)=>{await api('/docs/request','POST',{type:d.t,answers:QS[d.t].map((_,i)=>f.get('q'+i))});close();await refresh();toast('Solicitação enviada! Aguarde a análise do Admin Master.')};
+function admDocs(){const r=AD.filter(d=>d.status==='review'||d.status==='awaiting').length;
+ return`<div class="card"><h3>Solicitações de documentos (${r} pendentes)</h3>${AD.slice(0,8).map(d=>`<div class="tx"><div><b>${LB[d.type]}</b> · ${esc(d.name)} <span class="mu">(${esc(d.discordId)})</span><div class="mu">${ST[d.status]||d.status} · ${dt(d.created)}</div>${d.answers.length?`<details><summary class="mu">Ver respostas</summary>${d.answers.map(a=>`<p class="mu"><b>${esc(a[0])}</b><br>${esc(a[1])}</p>`).join('')}</details>`:''}</div><div>${d.status==='review'?`<button class="btn s" data-a="dec" data-id="${d.id}" data-ok="1">Aprovar</button> <button class="btn s d" data-a="dec" data-id="${d.id}" data-ok="0">Reprovar</button>`:''}</div></div>`).join('')||'<p class="mu">Nenhuma solicitação.</p>'}</div>`}
+A.dec=async d=>{await api('/admin/docs/'+d.id+'/decide','POST',{approve:d.ok==='1'});await refresh();toast('Decisão registrada')};
+A.top=async()=>{await api('/admin/topmoney','POST');toast('Top Money atualizado no Discord')};
+A.rpin=async d=>{await api(`/admin/users/${d.id}/resetpin`,'POST');close();toast('Senha resetada: o jogador criará uma nova')};
+function render(){const app=$('#app');
+ if(!tok||!D){app.className='';app.innerHTML=authHtml();return}
+ if(D.locked){app.className='';app.innerHTML=gateHtml();return}
+ const adm=D.user.role==='admin';app.className=adm?'adm':'';app.innerHTML=adm?admHtml():clientHtml()}
+(async()=>{try{await load()}catch(e){}render()})();
+</script>
+</body>
+</html>
